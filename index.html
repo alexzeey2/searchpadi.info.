@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Searcher</title>
+<title>Searchpadi for Buyers</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6f8; color: #17202a; }
@@ -76,17 +76,41 @@
   #sheetPrice { margin: 0 0 8px; font-size: 1.4rem; }
   #sheetAbout { margin: 0 0 14px; font-size: .9rem; line-height: 1.5; color: #5d6d7e; }
   #sheetGo { display: block; text-align: center; padding: 14px; border-radius: 10px; background: #17202a; color: #fff; font-weight: 700; text-decoration: none; }
+
+  /* Searchpadi header */
+  body { background: radial-gradient(60% 320px at 8% 60px, rgba(79,70,229,.17), transparent), radial-gradient(60% 340px at 95% 330px, rgba(14,165,198,.17), transparent), #f4f6fa; background-repeat: no-repeat; min-height: 100vh; }
+  header { padding: 0; transition: padding .3s; }
+  body.home header { padding: 9vh 0 22px; }
+  .logoline { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 22px; text-decoration: none; color: #0b1020; }
+  .mk { width: 62px; height: 62px; border-radius: 30%; background: linear-gradient(135deg, #4f46e5, #0ea5c6); display: grid; place-items: center; box-shadow: 0 12px 30px -8px #4f46e5; }
+  .mk svg { width: 58%; height: 58%; }
+  .word { display: flex; flex-direction: column; line-height: 1.1; }
+  .word b { font-size: clamp(30px, 10vw, 42px); letter-spacing: -.04em; }
+  .word i { font-style: normal; color: #4f46e5; }
+  .word small { font-size: 15px; font-weight: 700; letter-spacing: .03em; color: #4f46e5; margin-top: 3px; }
+  #form { max-width: 600px; margin: 0 auto; align-items: center; gap: 10px; height: 60px; padding: 0 7px 0 20px; border: 2px solid transparent; border-radius: 99px; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(90deg, #4f46e5, #0ea5c6, #a855f7) border-box; box-shadow: 0 20px 44px -22px #4f46e5; }
+  #form > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: #4e586e; stroke-width: 2; }
+  #form input { border: 0; outline: 0; padding: 0; background: none; font-size: 16px; }
+  #form input::placeholder { color: #2f6fd6; font-weight: 700; }
+  #form button { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; background: linear-gradient(135deg, #4f46e5, #4338ca); display: grid; place-items: center; cursor: pointer; }
+  #form button svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #feedTitle { font-size: 1.05rem; margin: 0 0 -6px; }
+  #feedTitle[hidden] { display: none; }
 </style>
 </head>
-<body>
+<body class="home">
 <main>
-  <h1>Searcher</h1>
-  <p class="tagline">Find products across Nigerian stores</p>
-
-  <form id="form">
-    <input id="q" type="search" placeholder="Search a product, e.g. iPhone 17" required>
-    <button type="submit">Search</button>
-  </form>
+  <header>
+    <a class="logoline" href="./" aria-label="Searchpadi home">
+      <span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 12.5v-2M10.5 12.5v-4.5M13 12.5v-3"/></svg></span>
+      <span class="word"><b>Search<i>padi</i></b><small>For Buyers</small></span>
+    </a>
+    <form id="form">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" aria-label="Search a product" placeholder="What do you want to buy?" autocomplete="off" required>
+      <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </header>
   <div class="pills" hidden>
     <select id="priceFrom" aria-label="Select a price">
       <option value="0">Select a price</option>
@@ -96,8 +120,9 @@
     </select>
   </div>
   <p id="status"></p>
+  <h2 id="feedTitle" hidden>Products you may like</h2>
 
-  <div class="gcse-searchresults-only" data-gname="searcher" data-linkTarget="_blank" data-enableImageSearch="false"></div>
+  <div class="gcse-searchresults-only" data-gname="searcher" data-linkTarget="_blank" data-enableImageSearch="false" data-resultSetSize="20"></div>
 </main>
 
 <dialog id="sheet">
@@ -278,10 +303,15 @@
     });
 
     if (!first) return;
-    buildPriceList(found);
-    document.querySelector(".pills").hidden = false;
+    if (feedMode) {
+      grid.append(...[...grid.children].sort(() => Math.random() - 0.5));
+    } else {
+      buildPriceList(found);
+      document.querySelector(".pills").hidden = false;
+    }
     if (filters.min) grid.append(...[...grid.children].sort((a, b) => a.dataset.low - b.dataset.low));
-    if (!grid.children.length) grid.appendChild(el("p", "empty", "Nothing at this price on this page. Tap Next or pick another price."));
+    if (!grid.children.length) grid.appendChild(el("p", "empty", feedMode ? "Search above to find products." : "Nothing at this price on this page. Tap Next or pick another price."));
+    document.getElementById("feedTitle").hidden = !feedMode;
     first.parentNode.insertBefore(grid, first);
   }
 
@@ -292,6 +322,7 @@
   const field = id => document.getElementById(id);
   let lastSearch = "";
   let lastQuery = "";
+  let feedMode = true; // showing random products until the first search
 
   ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"]
     .sort().forEach(name => field("state").add(new Option(name === "Abuja" ? "Abuja (FCT)" : name, name)));
@@ -300,13 +331,19 @@
     const query = field("q").value.trim();
     if (!query) return;
     if (!location.protocol.startsWith("http")) {
-      statusLine.textContent = "Searcher needs to be online. Upload it to a website and open the https link.";
+      statusLine.textContent = "Searchpadi needs to be online. Upload it to a website and open the https link.";
       return;
     }
     const engine = window.google?.search?.cse?.element?.getElement("searcher");
     if (!engine) {
       statusLine.textContent = "Google search has not loaded. Check your network and refresh.";
       return;
+    }
+    if (feedMode) {
+      feedMode = false;
+      document.body.classList.remove("home");
+      field("feedTitle").hidden = true;
+      document.querySelectorAll(".cards").forEach(old => old.remove());
     }
     if (query !== lastQuery) {
       lastQuery = query;
@@ -362,6 +399,26 @@
   sheet.addEventListener("click", e => { // tap outside closes
     if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close();
   });
+
+  // Items to mix on the opening screen. Change these to whatever you like.
+  const IDEAS = ["iPhone", "Android phone", "laptop", "sneakers", "hand bag", "wrist watch", "generator", "television", "blender", "headphones", "wig", "power bank", "standing fan", "perfume", "office chair"];
+
+  function loadFeed(tries = 0) {
+    if (!feedMode || !location.protocol.startsWith("http")) return;
+    const engine = window.google?.search?.cse?.element?.getElement("searcher");
+    if (!engine) {
+      if (tries < 50) setTimeout(() => loadFeed(tries + 1), 200);
+      return;
+    }
+    const mix = [...IDEAS].sort(() => Math.random() - 0.5).slice(0, 3);
+    statusLine.textContent = "Loading products…";
+    timer = setTimeout(() => statusLine.textContent = "", 12000);
+    engine.execute(mix.map(m => '"' + m + '"').join(" OR "));
+  }
+
+  // Forget the last search in the address, so a reload starts fresh
+  history.replaceState(null, "", location.pathname);
+  window.addEventListener("load", () => loadFeed());
 
   // Must be set BEFORE Google's script loads
   window.__gcse = { searchCallbacks: { web: { ready: savePrices, rendered: showCards } } };
