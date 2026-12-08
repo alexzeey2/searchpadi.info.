@@ -128,7 +128,6 @@
   /* Name your price */
   #answer { display: flex; align-items: center; gap: 8px; }
   #answer button { flex: 1; min-width: 0; height: 48px; padding: 0; border-radius: 99px; }
-  .padi .ask button { height: 44px; border-radius: 99px; }
   #sheetGo { flex: none; }
   #answer button[hidden] { display: none; }
   #no { background: #eef1f4; color: #17202a; }
@@ -142,15 +141,12 @@
   #offerForm { display: grid; gap: 10px; }
   #offerForm input { width: 100%; font-size: 16px; }
   #offer .back { width: 100%; margin-top: 8px; background: none; color: #4e586e; }
-  /* Searchpadi sample cards */
-  .card.padi { background: #000; border-color: #000; color: #fff; }
-  .card.padi .brand { color: #fff; }
-  .card.padi .mk { width: 26px; height: 26px; box-shadow: none; }
-  .card.padi .price { color: #5ee08f; }
-  .padi .about { margin: 0; font-size: .85rem; line-height: 1.5; color: #b8c0d0; }
-  .padi .ask { display: flex; gap: 8px; }
-  .padi .ask button { flex: 1; padding: 11px; background: #fff; color: #000; }
-  .padi .ask button + button { background: #262a33; color: #fff; }
+  /* Searchpadi sample cards: same layout as other stores, black accent */
+  .card[data-store="Searchpadi"] { --tint: #f4f4f5; --line: #c9cacf; --accent: #000; }
+  .card .mk { width: 22px; height: 22px; box-shadow: none; }
+  .blank { flex: none; }
+  .sheetblank #sheetPhoto { display: block; height: 200px; background: #eef1f4; border-radius: 10px; }
+  .sheetblank.offering #sheetPhoto { display: none; }
 </style>
 </head>
 <body class="home">
@@ -624,25 +620,15 @@
       ["HP EliteBook 840 G5", 265000, "UK used. Core i5, 8GB RAM, 256GB SSD."],
       ["Men's Leather Sneakers", 28500, "Sizes 40 to 45. Black or white."]
     ].sort(() => Math.random() - 0.5).forEach(([name, price, about]) => {
-      const card = el("article", "card padi");
+      const card = el("article", "card");
       card.dataset.store = "Searchpadi";
       card.dataset.about = about;
       card.dataset.low = price;
-      card.style.setProperty("--accent", "#0b1020");
       const tag = el("div", "brand");
       tag.append(document.querySelector(".logoline").firstElementChild.cloneNode(true), "Searchpadi");
-      const open = el("a", "check");
-      open.href = "#";
-      open.hidden = true;
-      const ask = el("div", "ask");
-      ["yes", "no"].forEach(id => {
-        const b = el("button", "", id === "yes" ? "Yes" : "No");
-        b.type = "button";
-        b.onclick = () => { open.click(); document.getElementById(id).click(); };
-        ask.append(b);
-      });
-      const cost = "₦" + price.toLocaleString("en-NG");
-      card.append(tag, el("h2", "name", name), el("p", "about", about), el("p", "price", cost), el("p", "about", "Will you pay " + cost + "?"), ask, open);
+      const button = el("a", "check", "Check it");
+      button.href = "#";
+      card.append(tag, el("div", "photo blank"), el("h2", "name", name), el("p", "price", "₦" + price.toLocaleString("en-NG")), button);
       grid.insertBefore(card, grid.children[Math.floor(Math.random() * (grid.children.length + 1))] || null);
     });
   }
@@ -653,7 +639,11 @@
   });
   document.addEventListener("click", e => {
     const check = e.target.closest("a.check");
-    if (check) part("sheetGo").hidden = check.closest(".card").classList.contains("padi");
+    if (!check) return;
+    const ours = check.closest(".card").dataset.store === "Searchpadi";
+    part("sheetGo").hidden = ours;
+    sheet.classList.toggle("sheetblank", ours);
+    if (ours) { part("sheetPhoto").removeAttribute("src"); part("sheetPhoto").hidden = false; }
   });
 
   // Name your price (front end only, nothing is sent or saved)
