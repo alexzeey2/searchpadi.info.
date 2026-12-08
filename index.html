@@ -76,7 +76,7 @@
   #sheetName { margin: 12px 0 6px; font-size: 1.1rem; }
   #sheetPrice { margin: 0 0 8px; font-size: 1.4rem; }
   #sheetAbout { margin: 0 0 14px; font-size: .9rem; line-height: 1.5; color: #5d6d7e; }
-  #sheetGo { display: block; text-align: center; padding: 14px; border-radius: 10px; background: #17202a; color: #fff; font-weight: 700; text-decoration: none; }
+  #sheetGo { margin-left: auto; padding: 10px 0; font-size: .9rem; font-weight: 700; text-decoration: underline; }
 
   /* Searchpadi header */
   body { background: radial-gradient(60% 320px at 8% 60px, rgba(79,70,229,.17), transparent), radial-gradient(60% 340px at 95% 330px, rgba(14,165,198,.17), transparent), #f4f6fa; background-repeat: no-repeat; min-height: 100vh; }
@@ -125,6 +125,19 @@
   .ti .open { flex: 1; min-width: 0; padding: 6px 0; background: none; color: #0b1020; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ti .x { padding: 8px 10px; background: none; color: #4e586e; }
   #tpn { width: 100%; margin-top: 16px; background: #4f46e5; }
+  /* Name your price */
+  #answer { display: flex; align-items: center; gap: 8px; }
+  #answer button { min-width: 80px; }
+  #answer button[hidden] { display: none; }
+  #no { background: #eef1f4; color: #17202a; }
+  #offer [hidden], #offer[hidden] { display: none; }
+  #sheet.offering :is(#sheetPhoto, #sheetPrice, #sheetAbout, #answer) { display: none; }
+  #offer p { margin: 0 0 12px; line-height: 1.5; color: #5d6d7e; }
+  #chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #chips button { background: #f1f0fd; color: #312e81; }
+  #offerForm { display: grid; gap: 10px; }
+  #offerForm input { width: 100%; font-size: 16px; }
+  #offer .back { width: 100%; margin-top: 8px; background: none; color: #4e586e; }
 </style>
 </head>
 <body class="home">
@@ -177,7 +190,25 @@
   <h2 id="sheetName"></h2>
   <p class="price" id="sheetPrice"></p>
   <p id="sheetAbout"></p>
-  <a id="sheetGo" target="_blank" rel="noopener"></a>
+  <div id="answer">
+    <button type="button" id="yes">Yes</button>
+    <button type="button" id="no">No</button>
+    <a id="sheetGo" target="_blank" rel="noopener"></a>
+  </div>
+  <div id="offer" hidden>
+    <div id="step1">
+      <p>How much you wan pay? The listed price is <b id="listed"></b>.</p>
+      <div id="chips"></div>
+    </div>
+    <form id="offerForm" hidden>
+      <p>Your price: <b id="chosen"></b>. We need your WhatsApp number so a seller can chat with you about the price, and your location to find a seller near you.</p>
+      <input id="place" aria-label="Your location" placeholder="Your area, e.g. Ikeja, Lagos" required>
+      <input id="phone" type="tel" aria-label="WhatsApp number" placeholder="WhatsApp number, e.g. 08012345678" pattern="(\+?234|0)[ ]?[789][01][0-9 ]{8,10}" autocomplete="tel" required>
+      <button type="submit">Send my price</button>
+    </form>
+    <p id="done" hidden>Preview only: nothing was sent. Live, this would say “We don get your price. A seller will reach out on WhatsApp.”</p>
+    <button type="button" class="back" id="offerBack">Back to product</button>
+  </div>
 </dialog>
 
 <script>
@@ -533,10 +564,10 @@
     part("sheetName").textContent = card.querySelector(".name").textContent;
     part("sheetPrice").textContent = card.querySelector(".price").textContent;
     part("sheetAbout").textContent = card.dataset.about;
-    part("sheetGo").textContent = "Continue to " + store + " ↗";
+    part("sheetGo").textContent = "Visit " + store + " ↗";
     part("sheetGo").href = button.href;
     const accent = getComputedStyle(card).getPropertyValue("--accent").trim() || "#17202a";
-    part("sheetGo").style.background = accent;
+    part("sheetGo").style.color = accent;
     part("sheetBrand").firstChild.style.color = accent;
     sheet.showModal();
   });
@@ -567,6 +598,37 @@
 
   // Must be set BEFORE Google's script loads
   window.__gcse = { searchCallbacks: { web: { ready: savePrices, rendered: showCards } } };
+
+  // Name your price (front end only, nothing is sent or saved)
+  const naira = n => "₦" + n.toLocaleString("en-NG");
+  function offerStep(name) { // "" = product view
+    sheet.classList.toggle("offering", !!name);
+    part("offer").hidden = !name;
+    ["step1", "offerForm", "done"].forEach(id => part(id).hidden = id !== name);
+  }
+  document.addEventListener("click", e => {
+    if (!e.target.closest("a.check")) return;
+    offerStep("");
+    const text = part("sheetPrice").textContent;
+    const amount = Number(text.split("–")[0].replace(/[^\d.]/g, ""));
+    part("yes").hidden = part("no").hidden = !amount;
+    if (!amount) return;
+    part("listed").textContent = text;
+    part("sheetPrice").textContent = "Will you pay " + text + "?";
+    const pick = value => { part("chosen").textContent = value; offerStep("offerForm"); };
+    part("yes").onclick = () => pick(text);
+    const round = amount >= 20000 ? 500 : 100;
+    const options = [...new Set([0.75, 0.85, 0.9, 0.95].map(r => Math.round(amount * r / round) * round))].filter(n => n > 0);
+    part("chips").replaceChildren(...options.map(n => {
+      const chip = el("button", "", naira(n));
+      chip.type = "button";
+      chip.onclick = () => pick(naira(n));
+      return chip;
+    }));
+  });
+  part("no").addEventListener("click", () => offerStep("step1"));
+  part("offerBack").addEventListener("click", () => offerStep(""));
+  part("offerForm").addEventListener("submit", e => { e.preventDefault(); e.target.reset(); offerStep("done"); });
 </script>
 <script async src="https://cse.google.com/cse.js?cx=3627d737d8d3f483e"></script>
 </body>
