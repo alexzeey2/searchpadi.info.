@@ -493,7 +493,7 @@
   }
 
 
-  // Gray hint in the search bars: "What are you searching for?", then random product names that fade in and out
+  // Gray hint in the search bars: "What are you searching for?" and a random product name take turns, fading in and out
   const HINT = "What are you searching for?";
   const HINT_PRODUCTS = ["iPhone 15 Pro Max", "Samsung Galaxy A54", "HP EliteBook laptop", "Nike Air Force 1", "Infinix Hot 40", "Tecno Spark 20", "43 inch smart TV", "Binatone blender", "Mikano generator", "Oraimo power bank", "Hisense standing fan", "PS5 console", "Ergonomic office chair", "Human hair wig", "Sony headphones", "Air fryer", "Deep freezer", "Ankara fabric", "Men's leather sneakers", "Wrist watch"];
 
@@ -520,12 +520,14 @@
       setTimeout(done, 560);
     };
 
-    let order = [], step = -1;
+    // "What are you searching for?" -> a product -> "What are you searching for?" -> another product, forever
+    let order = [], step = 0;
     const next = () => {
-      const text = step < 0 ? HINT : (order.length ? order : (order = [...HINT_PRODUCTS].sort(() => Math.random() - 0.5))).pop();
+      const isHint = step % 2 === 0;
+      if (!isHint && !order.length) order = [...HINT_PRODUCTS].sort(() => Math.random() - 0.5);
+      show(isHint ? HINT : order.pop());
       step++;
-      show(text);
-      setTimeout(() => hide(next), step === 0 ? 2800 : 2200);
+      setTimeout(() => hide(next), isHint ? 2600 : 2000);
     };
 
     // hide the hint whenever there is text in the bar, however it got there
