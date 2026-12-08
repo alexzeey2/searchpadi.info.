@@ -133,7 +133,10 @@
   #no { background: #eef1f4; color: #17202a; }
   #offer [hidden], #offer[hidden] { display: none; }
   #sheet.offering :is(#sheetPhoto, #sheetPrice, #sheetAbout, #answer) { display: none; }
-  #offer p { margin: 0 0 12px; line-height: 1.5; color: #5d6d7e; }
+  #offer p { margin: 0 0 12px; line-height: 1.5; color: #17202a; font-size: 1rem; }
+  #offer .yourprice { margin-bottom: 4px; font-size: 1.15rem; }
+  #offer .yourprice b { color: #4338ca; }
+  #offer .note { font-weight: 600; }
   #chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #chips button { background: #f1f0fd; color: #312e81; }
   #ownForm { margin-top: 10px; }
@@ -150,7 +153,7 @@
   .brand .sp b { color: #4f46e5; }
   /* Searchpadi buttons in the preview sheet */
   .sheetblank #yes, .sheetblank #offerForm button[type="submit"], .sheetblank #ownForm button { background: linear-gradient(135deg, #4f46e5, #4338ca); color: #fff; }
-  .card .mk { width: 22px; height: 22px; box-shadow: none; }
+  .card .mk, #sheetBrand .mk { width: 22px; height: 22px; flex: none; box-shadow: none; }
   .blank { flex: none; }
   .sheetblank #sheetPhoto { display: block; height: 200px; background: #eef1f4; border-radius: 10px; }
   .sheetblank.offering #sheetPhoto { display: none; }
@@ -221,7 +224,8 @@
       </form>
     </div>
     <form id="offerForm" hidden>
-      <p>Your price: <b id="chosen"></b>. We need your WhatsApp number so a seller can chat with you about the price, and your location to find a seller near you.</p>
+      <p class="yourprice">Your price: <b id="chosen"></b></p>
+      <p class="note">Please enter your real details, a seller will contact you later to discuss the price.</p>
       <input id="place" aria-label="Your location" placeholder="Your area, e.g. Ikeja, Lagos" required>
       <input id="phone" type="tel" aria-label="WhatsApp number" placeholder="WhatsApp number, e.g. 08012345678" pattern="(\+?234|0)[ ]?[789][01][0-9 ]{8,10}" autocomplete="tel" required>
       <button type="submit">Send my price</button>
