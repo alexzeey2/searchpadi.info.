@@ -35,11 +35,11 @@
   .card[data-store="Konga"] { --tint: #fff5fa; --line: #f3d3e4; --accent: #b0156a; }
   .pills { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
   .pills select {
-    flex: 1; min-width: 0; max-width: 200px; height: 42px; padding: 0 34px 0 16px;
+    flex: 1; min-width: 0; max-width: 200px; height: 42px; padding: 0 26px 0 8px;
     -webkit-appearance: none; appearance: none; cursor: pointer;
     font: 600 .88rem system-ui, sans-serif; color: #17202a; text-align: center; text-overflow: ellipsis;
     border: 1px solid #d5dce3; border-radius: 99px; box-shadow: 0 1px 4px rgba(0,0,0,.06);
-    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235d6d7e' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 15px center;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235d6d7e' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center;
   }
   .pills select:hover, .pills select:focus-visible { border-color: #1b5fc1; }
   .pills[hidden] { display: none; }
@@ -48,6 +48,22 @@
            padding: 11px; border-radius: 9px; font-weight: 600; }
   .check:hover { background: #1b5fc1; }
   .empty { text-align: center; color: #5d6d7e; margin-top: 24px; }
+
+  /* Two cards per row */
+  .gsc-control-cse { padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .gsc-control-cse .gsc-wrapper, .gsc-control-cse .gsc-resultsbox-visible, .gsc-control-cse .gsc-results { width: 100%; padding-left: 0 !important; padding-right: 0 !important; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 720px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 719px) {
+    main { padding-left: 12px; padding-right: 12px; }
+    .cards { gap: 10px; }
+    .card { padding: 10px; gap: 8px; }
+    .photo { height: 130px; }
+    .name { font-size: .85rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
+    .price { font-size: 1rem; }
+    .card .check { margin-top: auto; padding: 9px; font-size: .9rem; }
+  }
+  .cards .empty { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
