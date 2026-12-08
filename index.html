@@ -33,13 +33,16 @@
   .card[data-store="Jiji"]  { --tint: #f3fbf5; --line: #cfe9d6; --accent: #1f7a3d; }
   .card[data-store="Jumia"] { --tint: #fff8f0; --line: #f6ddbf; --accent: #a85400; }
   .card[data-store="Konga"] { --tint: #fff5fa; --line: #f3d3e4; --accent: #b0156a; }
-  dialog { width: min(360px, 92vw); border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
-  dialog::backdrop { background: rgba(0,0,0,.5); }
-  dialog form { flex-direction: column; gap: 12px; }
-  dialog h2 { margin: 0; font-size: 1.2rem; }
-  dialog label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; font-weight: 600; }
-  dialog input, select { flex: none; width: 100%; font-size: 1rem; padding: 12px; border: 1px solid #cfd6dd; border-radius: 10px; background: #fff; }
-  button.plain { background: #eef1f4; color: #17202a; }
+  .pills { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+  .pills select {
+    flex: 1; min-width: 0; max-width: 200px; height: 42px; padding: 0 34px 0 16px;
+    -webkit-appearance: none; appearance: none; cursor: pointer;
+    font: 600 .88rem system-ui, sans-serif; color: #17202a; text-align: center; text-overflow: ellipsis;
+    border: 1px solid #d5dce3; border-radius: 99px; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235d6d7e' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 15px center;
+  }
+  .pills select:hover, .pills select:focus-visible { border-color: #1b5fc1; }
+  .pills[hidden] { display: none; }
   .price { margin: 0; font-size: 1.25rem; font-weight: 800; color: #137a3f; }
   .check { display: block; text-align: center; background: #17202a; color: #fff !important; text-decoration: none;
            padding: 11px; border-radius: 9px; font-weight: 600; }
@@ -56,18 +59,16 @@
     <input id="q" type="search" placeholder="Search a product, e.g. iPhone 17" required>
     <button type="submit">Search</button>
   </form>
+  <div class="pills" hidden>
+    <select id="priceFrom" aria-label="Select a price">
+      <option value="0">Select a price</option>
+    </select>
+    <select id="state" aria-label="Select a location">
+      <option value="">Select a location</option>
+    </select>
+  </div>
   <p id="status"></p>
 
-  <dialog id="filters">
-    <form id="filterForm">
-      <h2>Filter results</h2>
-      <label>Lowest price (₦)<input id="min" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
-      <label>Highest price (₦)<input id="max" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
-      <label>State<select id="state"><option value="">All states</option></select></label>
-      <button type="submit">Show results</button>
-      <button type="button" class="plain" id="cancel">Cancel</button>
-    </form>
-  </dialog>
   <div class="gcse-searchresults-only" data-gname="searcher" data-linkTarget="_blank" data-enableImageSearch="false"></div>
 </main>
 
@@ -160,6 +161,21 @@
     return low === high ? show(low) : show(low) + " – " + show(high);
   }
 
+  // Price choices come from what this search actually found
+  function buildPriceList(prices) {
+    const round = n => { const step = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.floor(n / step) * step; };
+    let steps = [...new Set(prices.map(round))].sort((a, b) => a - b);
+    if (steps.length > 6) steps = [0, 1, 2, 3, 4, 5].map(i => steps[Math.round(i * (steps.length - 1) / 5)]);
+    if (filters.min && !steps.includes(filters.min)) steps = [...steps, filters.min].sort((a, b) => a - b);
+
+    const list = document.getElementById("priceFrom");
+    list.replaceChildren(
+      new Option("Select a price", 0),
+      ...steps.map(n => new Option("From ₦" + n.toLocaleString("en-NG"), n))
+    );
+    list.value = filters.min;
+  }
+
   // Runs after Google has put its results on the page, then turns them into cards
   function showCards() {
     clearTimeout(timer);
@@ -168,6 +184,7 @@
 
     const grid = el("div", "cards");
     const seen = new Set();
+    const found = [];
     let first = null;
 
     document.querySelectorAll(".gsc-webResult.gsc-result").forEach(result => {
@@ -184,11 +201,13 @@
       const price = pagePrices[link] || textPrice(title.textContent + " " + (snippet ? snippet.textContent : ""));
       if (!price) return;
       const amounts = price.split("–").map(p => Number(p.replace(/[^\d.]/g, "")));
-      if (amounts[amounts.length - 1] < filters.min || amounts[0] > filters.max) return;
+      found.push(amounts[0]);
+      if (amounts[amounts.length - 1] < filters.min) return;
 
       const store = storeName(link) || new URL(link, location.href).hostname.replace(/^www\./, "");
       const card = el("article", "card");
       card.dataset.store = store;
+      card.dataset.low = Math.max(amounts[0], filters.min);
       card.appendChild(brand(store, link)); // goes above the photo
       const button = el("a", "check", "Check it");
       button.href = link;
@@ -218,53 +237,45 @@
     });
 
     if (!first) return;
-    if (!grid.children.length) grid.appendChild(el("p", "empty", "Nothing in your price range on this page. Tap Next or change the filter."));
+    buildPriceList(found);
+    document.querySelector(".pills").hidden = false;
+    if (filters.min) grid.append(...[...grid.children].sort((a, b) => a.dataset.low - b.dataset.low));
+    if (!grid.children.length) grid.appendChild(el("p", "empty", "Nothing at this price on this page. Tap Next or pick another price."));
     first.parentNode.insertBefore(grid, first);
   }
 
   const statusLine = document.getElementById("status");
   let timer;
 
-  const filters = { min: 0, max: Infinity };
-  const dialog = document.getElementById("filters");
+  const filters = { min: 0 };
   const field = id => document.getElementById(id);
   let lastSearch = "";
+  let lastQuery = "";
 
   ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"]
     .sort().forEach(name => field("state").add(new Option(name === "Abuja" ? "Abuja (FCT)" : name, name)));
 
-  // Search button opens the pop-up
-  field("form").addEventListener("submit", e => {
-    e.preventDefault();
-    if (!field("q").value.trim()) return;
+  function runSearch() {
+    const query = field("q").value.trim();
+    if (!query) return;
     if (!location.protocol.startsWith("http")) {
       statusLine.textContent = "Searcher needs to be online. Upload it to a website and open the https link.";
       return;
     }
-    dialog.showModal();
-  });
-
-  field("cancel").addEventListener("click", () => dialog.close());
-
-  // "Show results" runs the search
-  field("filterForm").addEventListener("submit", e => {
-    e.preventDefault();
-    dialog.close();
-
-    let min = Number(field("min").value) || 0;
-    let max = Number(field("max").value) || Infinity;
-    if (min > max) [min, max] = [max, min];
-    Object.assign(filters, { min, max });
-
     const engine = window.google?.search?.cse?.element?.getElement("searcher");
     if (!engine) {
       statusLine.textContent = "Google search has not loaded. Check your network and refresh.";
       return;
     }
+    if (query !== lastQuery) {
+      lastQuery = query;
+      filters.min = 0;
+      field("priceFrom").value = "0";
+    }
     const state = field("state").value;
-    const search = field("q").value.trim() + (state ? " " + state : "");
+    const search = query + (state ? " " + state : "");
 
-    // Only the price changed: re-filter what is already on the page
+    // Same words: just re-filter what is already on the page
     if (search === lastSearch && document.querySelector(".gsc-webResult a.gs-title")) {
       showCards();
       return;
@@ -274,7 +285,13 @@
     clearTimeout(timer);
     timer = setTimeout(() => { lastSearch = ""; statusLine.textContent = "No reply from Google. Please try again."; }, 12000);
     engine.execute(search);
-  });
+  }
+
+  field("form").addEventListener("submit", e => { e.preventDefault(); runSearch(); });
+
+  // Each pill works on its own, as soon as it is picked
+  field("priceFrom").addEventListener("change", e => { filters.min = Number(e.target.value); runSearch(); });
+  field("state").addEventListener("change", runSearch);
 
   // Must be set BEFORE Google's script loads
   window.__gcse = { searchCallbacks: { web: { ready: savePrices, rendered: showCards } } };
