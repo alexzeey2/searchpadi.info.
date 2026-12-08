@@ -406,8 +406,11 @@
     });
 
     // Opening screen found no priced products from the stores: try other random picks before showing anything
-    if (feedMode && !grid.children.length && feedRetries < 3) { feedRetries++; loadFeed(); return; }
-    if (!first) return;
+    if (feedMode && !grid.children.length && feedRetries < 1) { feedRetries++; loadFeed(); return; }
+    // A search with no results leaves Google's own message; the opening screen never stays empty
+    if (!first && !feedMode) return;
+    const anchor = first || document.querySelector(".gcse-searchresults-only, #___gcse_0");
+    if (!anchor) return;
     if (feedMode) {
       grid.append(...[...grid.children].sort(() => Math.random() - 0.5));
     } else {
@@ -420,7 +423,7 @@
     addDemo(grid);
     if (!grid.children.length) grid.appendChild(el("p", "empty", feedMode ? "Search above to find products." : "Nothing at this price on this page. Tap Next or pick another price."));
     document.getElementById("feedTitle").hidden = !feedMode;
-    first.parentNode.insertBefore(grid, first);
+    anchor.parentNode.insertBefore(grid, anchor);
   }
 
   const statusLine = document.getElementById("status");
@@ -620,11 +623,15 @@
     const engine = window.google?.search?.cse?.element?.getElement("searcher");
     if (!engine) {
       if (tries < 50) setTimeout(() => loadFeed(tries + 1), 200);
+      else { feedRetries = 99; showCards(); }
       return;
     }
     const mix = [...IDEAS].sort(() => Math.random() - 0.5).slice(0, 3);
     statusLine.textContent = "Loading products…";
-    timer = setTimeout(() => statusLine.textContent = "", 12000);
+    timer = setTimeout(() => {
+      statusLine.textContent = "";
+      if (feedMode) { feedRetries = 99; showCards(); }
+    }, 8000);
     engine.execute(mix.map(m => '"' + m + '"').join(" OR ") + " price");
   }
 
