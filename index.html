@@ -25,7 +25,7 @@
   .photo { width: 100%; height: 200px; object-fit: contain; background: #fff; border-radius: 10px; }
   .gsc-tabsArea, .gsc-tabsAreaInvisible, .gcsc-find-more-on-google-root { display: none !important; }
   .card { background: var(--tint, #fff); border: 1px solid var(--line, #e1e6eb); }
-  .brand { align-self: flex-end; display: flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 700; color: var(--accent, #17202a); }
+  .brand { align-self: flex-start; display: flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 700; color: var(--accent, #17202a); }
   .logo { width: 22px; height: 22px; border-radius: 6px; background: #fff; display: grid; place-items: center; overflow: hidden; }
   .logo img { width: 100%; height: 100%; object-fit: contain; }
   .card .check { background: var(--accent, #17202a); }
@@ -33,6 +33,13 @@
   .card[data-store="Jiji"]  { --tint: #f3fbf5; --line: #cfe9d6; --accent: #1f7a3d; }
   .card[data-store="Jumia"] { --tint: #fff8f0; --line: #f6ddbf; --accent: #a85400; }
   .card[data-store="Konga"] { --tint: #fff5fa; --line: #f3d3e4; --accent: #b0156a; }
+  dialog { width: min(360px, 92vw); border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  dialog form { flex-direction: column; gap: 12px; }
+  dialog h2 { margin: 0; font-size: 1.2rem; }
+  dialog label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; font-weight: 600; }
+  dialog input, select { flex: none; width: 100%; font-size: 1rem; padding: 12px; border: 1px solid #cfd6dd; border-radius: 10px; background: #fff; }
+  button.plain { background: #eef1f4; color: #17202a; }
   .price { margin: 0; font-size: 1.25rem; font-weight: 800; color: #137a3f; }
   .check { display: block; text-align: center; background: #17202a; color: #fff !important; text-decoration: none;
            padding: 11px; border-radius: 9px; font-weight: 600; }
@@ -50,6 +57,17 @@
     <button type="submit">Search</button>
   </form>
   <p id="status"></p>
+
+  <dialog id="filters">
+    <form id="filterForm">
+      <h2>Filter results</h2>
+      <label>Lowest price (₦)<input id="min" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+      <label>Highest price (₦)<input id="max" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+      <label>State<select id="state"><option value="">All states</option></select></label>
+      <button type="submit">Show results</button>
+      <button type="button" class="plain" id="cancel">Cancel</button>
+    </form>
+  </dialog>
   <div class="gcse-searchresults-only" data-gname="searcher" data-linkTarget="_blank" data-enableImageSearch="false"></div>
 </main>
 
@@ -165,6 +183,8 @@
       const snippet = result.querySelector(".gs-snippet");
       const price = pagePrices[link] || textPrice(title.textContent + " " + (snippet ? snippet.textContent : ""));
       if (!price) return;
+      const amounts = price.split("–").map(p => Number(p.replace(/[^\d.]/g, "")));
+      if (amounts[amounts.length - 1] < filters.min || amounts[0] > filters.max) return;
 
       const store = storeName(link) || new URL(link, location.href).hostname.replace(/^www\./, "");
       const card = el("article", "card");
@@ -198,31 +218,62 @@
     });
 
     if (!first) return;
-    if (!grid.children.length) grid.appendChild(el("p", "empty", "No priced items on this page. Tap Next or try another name."));
+    if (!grid.children.length) grid.appendChild(el("p", "empty", "Nothing in your price range on this page. Tap Next or change the filter."));
     first.parentNode.insertBefore(grid, first);
   }
 
   const statusLine = document.getElementById("status");
   let timer;
 
-  document.getElementById("form").addEventListener("submit", e => {
-    e.preventDefault();
-    const query = document.getElementById("q").value.trim();
-    if (!query) return;
+  const filters = { min: 0, max: Infinity };
+  const dialog = document.getElementById("filters");
+  const field = id => document.getElementById(id);
+  let lastSearch = "";
 
+  ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"]
+    .sort().forEach(name => field("state").add(new Option(name === "Abuja" ? "Abuja (FCT)" : name, name)));
+
+  // Search button opens the pop-up
+  field("form").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!field("q").value.trim()) return;
     if (!location.protocol.startsWith("http")) {
       statusLine.textContent = "Searcher needs to be online. Upload it to a website and open the https link.";
       return;
     }
+    dialog.showModal();
+  });
+
+  field("cancel").addEventListener("click", () => dialog.close());
+
+  // "Show results" runs the search
+  field("filterForm").addEventListener("submit", e => {
+    e.preventDefault();
+    dialog.close();
+
+    let min = Number(field("min").value) || 0;
+    let max = Number(field("max").value) || Infinity;
+    if (min > max) [min, max] = [max, min];
+    Object.assign(filters, { min, max });
+
     const engine = window.google?.search?.cse?.element?.getElement("searcher");
     if (!engine) {
       statusLine.textContent = "Google search has not loaded. Check your network and refresh.";
       return;
     }
+    const state = field("state").value;
+    const search = field("q").value.trim() + (state ? " " + state : "");
+
+    // Only the price changed: re-filter what is already on the page
+    if (search === lastSearch && document.querySelector(".gsc-webResult a.gs-title")) {
+      showCards();
+      return;
+    }
+    lastSearch = search;
     statusLine.textContent = "Searching…";
     clearTimeout(timer);
-    timer = setTimeout(() => statusLine.textContent = "No reply from Google. Please try again.", 12000);
-    engine.execute(query);
+    timer = setTimeout(() => { lastSearch = ""; statusLine.textContent = "No reply from Google. Please try again."; }, 12000);
+    engine.execute(search);
   });
 
   // Must be set BEFORE Google's script loads
