@@ -143,6 +143,8 @@
   #own { font-size: 16px; }
   #offerForm { display: grid; gap: 10px; }
   #offerForm input { width: 100%; font-size: 16px; }
+  #place { width: 100%; font-size: 16px; padding: 13px; border: 1px solid #cfd6dd; border-radius: 10px; background: #fff; color: #17202a; }
+  #place:invalid { color: #5d6d7e; }
   #offer .back { width: 100%; margin-top: 8px; background: none; color: #4e586e; }
   /* Searchpadi sample cards: same layout as other stores, purple accent */
   .card[data-store="Searchpadi"] { --tint: #f5f4ff; --line: #d9d6fb; --accent: #4f46e5; }
@@ -226,7 +228,9 @@
     <form id="offerForm" hidden>
       <p class="yourprice">Your price: <b id="chosen"></b></p>
       <p class="note">Please enter your real details, a seller will contact you later to discuss the price.</p>
-      <input id="place" aria-label="Your location" placeholder="Your area, e.g. Ikeja, Lagos" required>
+      <select id="place" aria-label="Your state" required>
+        <option value="">Select your state</option>
+      </select>
       <input id="phone" type="tel" aria-label="WhatsApp number" placeholder="WhatsApp number, e.g. 08012345678" pattern="(\+?234|0)[ ]?[789][01][0-9 ]{8,10}" autocomplete="tel" required>
       <button type="submit">Send my price</button>
     </form>
@@ -426,8 +430,12 @@
   let lastQuery = "";
   let feedMode = true; // showing random products until the first search
 
-  ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"]
-    .sort().forEach(name => field("state").add(new Option(name === "Abuja" ? "Abuja (FCT)" : name, name)));
+  const STATES = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"].sort();
+  const stateLabel = name => name === "Abuja" ? "Abuja (FCT)" : name;
+  STATES.forEach(name => {
+    field("state").add(new Option(stateLabel(name), name));
+    field("place").add(new Option(stateLabel(name), name));
+  });
 
   function runSearch() {
     const query = field("q").value.trim();
@@ -695,7 +703,7 @@
     if (!amount) return;
     part("listed").textContent = text;
     part("sheetPrice").textContent = "Will you pay " + text + "?";
-    const pick = value => { part("chosen").textContent = value; offerStep("offerForm"); };
+    const pick = value => { part("chosen").textContent = value; part("place").value = field("state").value; offerStep("offerForm"); };
     part("yes").onclick = () => pick(text);
     part("ownForm").reset();
     part("own").oninput = e => { const v = e.target.value.replace(/\D/g, ""); e.target.value = v ? Number(v).toLocaleString("en-NG") : ""; };
