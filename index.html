@@ -66,15 +66,16 @@
   .cards .empty { grid-column: 1 / -1; }
 
   /* Bottom sheet */
-  #sheet { width: 100%; max-width: 720px; height: 85vh; height: 85dvh; max-height: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 18px 18px 0 0; overflow: hidden; }
-  #sheet[open] { display: flex; flex-direction: column; }
+  #sheet { width: 100%; max-width: 560px; max-height: 85vh; max-height: 85dvh; margin: auto auto 0; padding: 14px 16px 20px; border: 0; border-radius: 18px 18px 0 0; background: #fff; }
   #sheet::backdrop { background: rgba(0,0,0,.5); }
-  .sheetbar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e1e6eb; }
-  .sheetbar strong { flex: 1; }
-  .sheetbar a { font-size: .85rem; font-weight: 600; color: #1b5fc1; }
+  .sheetbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   .sheetbar button { padding: 8px 12px; background: #eef1f4; color: #17202a; }
-  .sheetnote { margin: 0; padding: 6px 12px; font-size: .78rem; color: #5d6d7e; text-align: center; }
-  #frame { flex: 1; width: 100%; border: 0; }
+  #sheetPhoto[hidden] { display: none; }
+  #sheetPhoto { display: block; width: 100%; height: 36vh; object-fit: contain; }
+  #sheetName { margin: 12px 0 6px; font-size: 1.1rem; }
+  #sheetPrice { margin: 0 0 8px; font-size: 1.4rem; }
+  #sheetAbout { margin: 0 0 14px; font-size: .9rem; line-height: 1.5; color: #5d6d7e; }
+  #sheetGo { display: block; text-align: center; padding: 14px; border-radius: 10px; background: #17202a; color: #fff; font-weight: 700; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -101,12 +102,14 @@
 
 <dialog id="sheet">
   <div class="sheetbar">
-    <strong id="sheetStore"></strong>
-    <a id="sheetOpen" target="_blank" rel="noopener">Open in browser ↗</a>
+    <div id="sheetBrand"></div>
     <button type="button" id="sheetClose" aria-label="Close">✕</button>
   </div>
-  <p class="sheetnote">Page blank or refused? Tap “Open in browser”.</p>
-  <iframe id="frame" title="Store page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+  <img id="sheetPhoto" alt="" referrerpolicy="no-referrer">
+  <h2 id="sheetName"></h2>
+  <p class="price" id="sheetPrice"></p>
+  <p id="sheetAbout"></p>
+  <a id="sheetGo" target="_blank" rel="noopener"></a>
 </dialog>
 
 <script>
@@ -244,6 +247,7 @@
       const store = storeName(link) || new URL(link, location.href).hostname.replace(/^www\./, "");
       const card = el("article", "card");
       card.dataset.store = store;
+      card.dataset.about = snippet ? snippet.textContent.trim() : "";
       card.dataset.low = Math.max(amounts[0], filters.min);
       card.appendChild(brand(store, link)); // goes above the photo
       const button = el("a", "check", "Check it");
@@ -330,20 +334,34 @@
   field("priceFrom").addEventListener("change", e => { filters.min = Number(e.target.value); runSearch(); });
   field("state").addEventListener("change", runSearch);
 
-  // "Check it" opens the store page in a sheet
+  // "Check it" opens a preview sheet
   const sheet = document.getElementById("sheet");
+  const part = id => document.getElementById(id);
   document.addEventListener("click", e => {
     const button = e.target.closest("a.check");
     if (!button) return;
     e.preventDefault();
-    document.getElementById("sheetStore").textContent = button.closest(".card").dataset.store;
-    document.getElementById("sheetOpen").href = button.href;
-    document.getElementById("frame").src = button.href.replace(/^http:/, "https:");
+    const card = button.closest(".card");
+    const store = card.dataset.store;
+    const photo = card.querySelector(".photo");
+
+    part("sheetBrand").replaceChildren(card.querySelector(".brand").cloneNode(true));
+    part("sheetPhoto").hidden = !photo;
+    if (photo) part("sheetPhoto").src = photo.src;
+    part("sheetName").textContent = card.querySelector(".name").textContent;
+    part("sheetPrice").textContent = card.querySelector(".price").textContent;
+    part("sheetAbout").textContent = card.dataset.about;
+    part("sheetGo").textContent = "Continue to " + store + " ↗";
+    part("sheetGo").href = button.href;
+    const accent = getComputedStyle(card).getPropertyValue("--accent").trim() || "#17202a";
+    part("sheetGo").style.background = accent;
+    part("sheetBrand").firstChild.style.color = accent;
     sheet.showModal();
   });
-  document.getElementById("sheetClose").addEventListener("click", () => sheet.close());
-  sheet.addEventListener("click", e => { if (e.target === sheet) sheet.close(); }); // tap outside
-  sheet.addEventListener("close", () => document.getElementById("frame").src = "about:blank");
+  part("sheetClose").addEventListener("click", () => sheet.close());
+  sheet.addEventListener("click", e => { // tap outside closes
+    if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) sheet.close();
+  });
 
   // Must be set BEFORE Google's script loads
   window.__gcse = { searchCallbacks: { web: { ready: savePrices, rendered: showCards } } };
