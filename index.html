@@ -69,6 +69,15 @@
   }
   .cards .empty { grid-column: 1 / -1; }
 
+  /* Full width on laptops: Google draws its results in a narrow table, so stretch every layer of it */
+  .gcse-searchresults-only, #___gcse_0, .gsc-control-cse, .gsc-control-cse .gsc-wrapper, .gsc-control-cse .gsc-results-wrapper-nooverlay,
+  .gsc-control-cse .gsc-results-wrapper-visible, .gsc-control-cse .gsc-resultsbox-visible, .gsc-control-cse .gsc-resultsRoot,
+  .gsc-control-cse .gsc-results, .gsc-control-cse table.gsc-resultsbox, .gsc-control-cse .gsc-expansionArea { width: 100% !important; max-width: none !important; }
+  .cards { width: 100%; }
+  /* Google's result count and "Sort by" mean nothing here: cards are sorted by price */
+  .gsc-above-wrapper-area, .gsc-above-wrapper-area-container { display: none !important; }
+  .gsc-cursor-box { text-align: center; margin: 18px 0 !important; }
+
   /* Bottom sheet */
   #sheet { width: 100%; max-width: 560px; max-height: 85vh; max-height: 85dvh; margin: auto auto 0; padding: 14px 16px 20px; border: 0; border-radius: 18px 18px 0 0; background: #fff; }
   #sheet::backdrop { background: rgba(0,0,0,.5); }
@@ -429,7 +438,7 @@
     if (feedMode && !grid.children.length && feedRetries < 1) { feedRetries++; loadFeed(); return; }
     // A search with no results leaves Google's own message; the opening screen never stays empty
     if (!first && !feedMode) return;
-    const anchor = first || document.querySelector(".gcse-searchresults-only, #___gcse_0");
+    const anchor = document.querySelector(".gcse-searchresults-only, #___gcse_0");
     if (!anchor) return;
     if (feedMode) {
       grid.append(...[...grid.children].sort(() => Math.random() - 0.5));
