@@ -405,6 +405,8 @@
       
     });
 
+    // Opening screen found no priced products from the stores: try other random picks before showing anything
+    if (feedMode && !grid.children.length && feedRetries < 3) { feedRetries++; loadFeed(); return; }
     if (!first) return;
     if (feedMode) {
       grid.append(...[...grid.children].sort(() => Math.random() - 0.5));
@@ -429,6 +431,7 @@
   let lastSearch = "";
   let lastQuery = "";
   let feedMode = true; // showing random products until the first search
+  let feedRetries = 0; // new random picks tried when the opening feed has no priced products
 
   const STATES = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","Abuja","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"].sort();
   const stateLabel = name => name === "Abuja" ? "Abuja (FCT)" : name;
@@ -515,6 +518,7 @@
   function goHome() {
     clearTimeout(timer);
     feedMode = true;
+    feedRetries = 0;
     lastSearch = "";
     filters.min = 0;
     document.body.classList.remove("r");
@@ -621,7 +625,7 @@
     const mix = [...IDEAS].sort(() => Math.random() - 0.5).slice(0, 3);
     statusLine.textContent = "Loading products…";
     timer = setTimeout(() => statusLine.textContent = "", 12000);
-    engine.execute(mix.map(m => '"' + m + '"').join(" OR "));
+    engine.execute(mix.map(m => '"' + m + '"').join(" OR ") + " price");
   }
 
   // Forget the last search in the address, so a reload starts fresh
