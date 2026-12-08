@@ -92,9 +92,18 @@
   #form { max-width: 600px; margin: 0 auto; align-items: center; gap: 10px; height: 60px; padding: 0 7px 0 20px; border: 2px solid transparent; border-radius: 99px; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(90deg, #4f46e5, #0ea5c6, #a855f7) border-box; box-shadow: 0 20px 44px -22px #4f46e5; }
   #form > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: #4e586e; stroke-width: 2; }
   #form input { border: 0; outline: 0; padding: 0; background: none; font-size: 16px; }
-  #form input::placeholder { color: #4f46e5; font-weight: 700; }
   #form button { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; background: linear-gradient(135deg, #4f46e5, #4338ca); display: grid; place-items: center; cursor: pointer; }
   #form button svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* Animated gray hint in the search bars */
+  .fld { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+  .fld input { width: 100%; }
+  .ph { position: absolute; top: 50%; right: 0; pointer-events: none; font-size: 16px; font-weight: 500; color: #8b93a1;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        opacity: 0; transform: translateY(calc(-50% + 8px)); transition: opacity .55s ease, transform .55s ease; }
+  .ph.in { opacity: 1; transform: translateY(-50%); }
+  .ph.out { opacity: 0; transform: translateY(calc(-50% - 8px)); }
+  .ph.typed { opacity: 0 !important; transition-duration: .1s; }
+  @media (prefers-reduced-motion: reduce) { .ph, .ph.out { transform: translateY(-50%); } }
   #feedTitle { font-size: 1.05rem; margin: 0 0 -6px; }
   #feedTitle[hidden] { display: none; }
 
@@ -178,7 +187,7 @@
     </a>
     <form id="form">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" aria-label="Search a product" placeholder="What do you want to buy?" autocomplete="off" required>
+      <input id="q" type="search" aria-label="Search a product" autocomplete="off" required>
       <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </form>
   </header>
@@ -482,6 +491,49 @@
     timer = setTimeout(() => { lastSearch = ""; statusLine.textContent = "No reply from Google. Please try again."; }, 12000);
     engine.execute(search + " price");
   }
+
+
+  // Gray hint in the search bars: "What are you searching for?", then random product names that fade in and out
+  const HINT = "What are you searching for?";
+  const HINT_PRODUCTS = ["iPhone 15 Pro Max", "Samsung Galaxy A54", "HP EliteBook laptop", "Nike Air Force 1", "Infinix Hot 40", "Tecno Spark 20", "43 inch smart TV", "Binatone blender", "Mikano generator", "Oraimo power bank", "Hisense standing fan", "PS5 console", "Ergonomic office chair", "Human hair wig", "Sony headphones", "Air fryer", "Deep freezer", "Ankara fabric", "Men's leather sneakers", "Wrist watch"];
+
+  function animateHint(input) {
+    const wrap = el("span", "fld");
+    input.replaceWith(wrap);
+    const hint = el("span", "ph");
+    hint.setAttribute("aria-hidden", "true");
+    const style = getComputedStyle(input);
+    wrap.append(input, hint);
+    hint.style.left = (parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)) + "px";
+
+    const show = text => {
+      hint.style.transition = "none";
+      hint.classList.remove("out");
+      hint.textContent = text;
+      void hint.offsetWidth; // let the browser place it before fading in
+      hint.style.transition = "";
+      hint.classList.add("in");
+    };
+    const hide = done => {
+      hint.classList.remove("in");
+      hint.classList.add("out");
+      setTimeout(done, 560);
+    };
+
+    let order = [], step = -1;
+    const next = () => {
+      const text = step < 0 ? HINT : (order.length ? order : (order = [...HINT_PRODUCTS].sort(() => Math.random() - 0.5))).pop();
+      step++;
+      show(text);
+      setTimeout(() => hide(next), step === 0 ? 2800 : 2200);
+    };
+
+    // hide the hint whenever there is text in the bar, however it got there
+    setInterval(() => hint.classList.toggle("typed", input.value !== ""), 150);
+    setTimeout(next, 400);
+  }
+  animateHint(field("q"));
+  animateHint(field("q2"));
 
   // Search tabs: each search is kept so it can be reopened
   let tabs = [], activeId = 0, nextId = 0;
