@@ -612,14 +612,15 @@
   // Must be set BEFORE Google's script loads
   window.__gcse = { searchCallbacks: { web: { ready: savePrices, rendered: showCards } } };
 
-  // Sample cards for preview. Remove before launch.
+  // Sample Searchpadi cards for preview. Remove before launch.
+  // They are spread evenly between the other stores' products, roughly 1 in every 4 cards.
   function addDemo(grid) {
-    [
+    const demos = [
       ["Tecno Spark 20, 256GB", 185000, "Brand new. 8GB RAM, 5000mAh battery."],
       ["1.5KVA Inverter Generator", 320000, "Quiet, fuel saving, key start."],
       ["HP EliteBook 840 G5", 265000, "UK used. Core i5, 8GB RAM, 256GB SSD."],
       ["Men's Leather Sneakers", 28500, "Sizes 40 to 45. Black or white."]
-    ].sort(() => Math.random() - 0.5).forEach(([name, price, about]) => {
+    ].filter(d => d[1] >= filters.min).sort(() => Math.random() - 0.5).map(([name, price, about]) => {
       const card = el("article", "card");
       card.dataset.store = "Searchpadi";
       card.dataset.about = about;
@@ -629,10 +630,29 @@
       const button = el("a", "check", "Check it");
       button.href = "#";
       card.append(tag, el("div", "photo blank"), el("h2", "name", name), el("p", "price", "₦" + price.toLocaleString("en-NG")), button);
-      grid.insertBefore(card, grid.children[Math.floor(Math.random() * (grid.children.length + 1))] || null);
+      return card;
     });
+
+    const others = [...grid.children];
+    const keep = others.length ? Math.min(demos.length, Math.max(1, Math.round(others.length / 3))) : demos.length;
+    const mine = demos.slice(0, keep);
+
+    if (filters.min) { // price-sorted view: everything goes in price order
+      grid.append(...[...others, ...mine].sort((a, b) => a.dataset.low - b.dataset.low));
+      return;
+    }
+    const mixed = [];
+    let next = 0;
+    others.forEach((card, i) => {
+      mixed.push(card);
+      // after every (others / (mine + 1)) cards, drop in one Searchpadi card
+      if (next < mine.length && i + 1 >= Math.round((next + 1) * others.length / (mine.length + 1))) mixed.push(mine[next++]);
+    });
+    while (next < mine.length) mixed.push(mine[next++]); // no other cards yet
+    grid.append(...mixed);
   }
-  window.addEventListener("DOMContentLoaded", () => { // show them even before Google loads
+  window.addEventListener("DOMContentLoaded", () => { // only for offline preview; online, the real feed replaces it
+    if (location.protocol.startsWith("http")) return;
     const grid = el("div", "cards");
     addDemo(grid);
     document.querySelector(".gcse-searchresults-only, #___gcse_0")?.before(grid);
