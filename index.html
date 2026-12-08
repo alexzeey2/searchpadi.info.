@@ -96,9 +96,45 @@
   #form button svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   #feedTitle { font-size: 1.05rem; margin: 0 0 -6px; }
   #feedTitle[hidden] { display: none; }
+
+  /* Top bar after a search */
+  #nv { display: none; position: sticky; top: 0; z-index: 40; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; background: rgba(244,246,250,.9); backdrop-filter: blur(12px); border-bottom: 1px solid #dde2ec; }
+  body.r #nv { display: flex; }
+  body.r header { display: none; }
+  body.r main { padding-top: 0; }
+  .lg { display: flex; align-items: center; gap: 8px; margin-right: auto; padding: 0; background: none; color: #0b1020; font-size: 20px; font-weight: 800; letter-spacing: -.04em; cursor: pointer; }
+  .lg b { color: #4f46e5; }
+  .lm { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #4f46e5, #0ea5c6); display: grid; place-items: center; }
+  .lm svg { width: 62%; height: 62%; }
+  img.lm, img.mk { object-fit: contain; background: none; box-shadow: none; border-radius: 0; }
+  .ib { width: 40px; height: 40px; flex: none; padding: 0; display: grid; place-items: center; border: 1px solid #dde2ec; border-radius: 11px; background: #fff; color: #0b1020; font-size: 1.1rem; cursor: pointer; }
+  #nw { font-size: 1.5rem; font-weight: 400; }
+  .count { min-width: 20px; height: 20px; padding: 0 3px; display: grid; place-items: center; border: 2px solid #0b1020; border-radius: 6px; font-size: 12px; font-weight: 800; }
+  #tb2 { position: fixed; top: 10px; right: 14px; z-index: 45; }
+  #tb2[hidden] { display: none; }
+  #fm2 { flex: 1 1 100%; max-width: 640px; margin: 0 auto; }
+  #fm2 input { height: 46px; padding: 0 18px; border: 1px solid #dde2ec; border-radius: 99px; background: #fff; font-size: 16px; outline-color: #4f46e5; }
+
+  /* Search tabs */
+  #tp { width: min(520px, 92vw); margin: 70px auto auto; padding: 18px; border: 0; border-radius: 22px; }
+  #tp::backdrop { background: rgba(5,8,20,.5); backdrop-filter: blur(6px); }
+  .tph { display: flex; align-items: center; justify-content: space-between; font-size: 18px; }
+  .ti { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 6px 8px 6px 14px; border: 1px solid #dde2ec; border-radius: 14px; }
+  .ti.on { border-color: #4f46e5; background: #f1f0fd; }
+  .ti .open { flex: 1; min-width: 0; padding: 6px 0; background: none; color: #0b1020; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ti .x { padding: 8px 10px; background: none; color: #4e586e; }
+  #tpn { width: 100%; margin-top: 16px; background: #4f46e5; }
 </style>
 </head>
 <body class="home">
+<nav id="nv">
+  <button type="button" class="lg" id="lg" aria-label="Searchpadi home"><span class="lm"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 12.5v-2M10.5 12.5v-4.5M13 12.5v-3"/></svg></span><span>Search<b>padi</b></span></button>
+  <button type="button" class="ib" id="nw" aria-label="New search">+</button>
+  <button type="button" class="ib" id="tb" aria-label="Open searches"><span class="count">1</span></button>
+  <form id="fm2"><input id="q2" type="search" aria-label="Search a product" autocomplete="off" required></form>
+</nav>
+<button type="button" class="ib" id="tb2" aria-label="Open searches" hidden><span class="count">1</span></button>
+
 <main>
   <header>
     <a class="logoline" href="./" aria-label="Searchpadi home">
@@ -124,6 +160,12 @@
 
   <div class="gcse-searchresults-only" data-gname="searcher" data-linkTarget="_blank" data-enableImageSearch="false" data-resultSetSize="20"></div>
 </main>
+
+<dialog id="tp">
+  <div class="tph"><b id="tpt"></b><button type="button" class="ib" id="tpx" aria-label="Close">✕</button></div>
+  <div id="tpl"></div>
+  <button type="button" id="tpn">+ New search</button>
+</dialog>
 
 <dialog id="sheet">
   <div class="sheetbar">
@@ -342,6 +384,8 @@
     if (feedMode) {
       feedMode = false;
       document.body.classList.remove("home");
+      document.body.classList.add("r");
+      scrollTo(0, 0);
       field("feedTitle").hidden = true;
       document.querySelectorAll(".cards").forEach(old => old.remove());
     }
@@ -365,11 +409,107 @@
     engine.execute(search);
   }
 
-  field("form").addEventListener("submit", e => { e.preventDefault(); runSearch(); });
+  // Search tabs: each search is kept so it can be reopened
+  let tabs = [], activeId = 0, nextId = 0;
+  const tabPanel = field("tp");
 
-  // Each pill works on its own, as soon as it is picked
-  field("priceFrom").addEventListener("change", e => { filters.min = Number(e.target.value); runSearch(); });
-  field("state").addEventListener("change", runSearch);
+  function tabUI() {
+    document.querySelectorAll(".count").forEach(c => c.textContent = tabs.length);
+    field("tb2").hidden = !(tabs.length && feedMode);
+  }
+
+  function openTab(tab) {
+    activeId = tab.id;
+    field("q").value = field("q2").value = tab.q;
+    field("state").value = tab.state;
+    filters.min = tab.min;
+    lastQuery = tab.q;
+    const sameResults = !feedMode && lastSearch === tab.q + (tab.state ? " " + tab.state : "");
+    if (!sameResults) {
+      document.querySelectorAll(".cards").forEach(old => old.remove());
+      document.querySelector(".pills").hidden = true;
+      lastSearch = "";
+    }
+    document.activeElement.blur();
+    runSearch();
+    tabUI();
+    scrollTo(0, 0);
+  }
+
+  function newTab(text) {
+    const q = text.trim();
+    if (!q) return;
+    const tab = { id: ++nextId, q, state: "", min: 0 };
+    tabs.push(tab);
+    openTab(tab);
+  }
+
+  function goHome() {
+    clearTimeout(timer);
+    feedMode = true;
+    lastSearch = "";
+    filters.min = 0;
+    document.body.classList.remove("r");
+    document.body.classList.add("home");
+    field("q").value = field("state").value = "";
+    document.querySelector(".pills").hidden = true;
+    document.querySelectorAll(".cards").forEach(old => old.remove());
+    statusLine.textContent = "";
+    tabUI();
+    scrollTo(0, 0);
+    loadFeed();
+  }
+
+  function showTabs() {
+    field("tpt").textContent = tabs.length ? "Your searches (" + tabs.length + ")" : "No searches yet";
+    field("tpl").replaceChildren(...tabs.map(tab => {
+      const row = el("div", tab.id === activeId && !feedMode ? "ti on" : "ti");
+      const open = el("button", "open", tab.q);
+      const close = el("button", "x", "✕");
+      open.type = close.type = "button";
+      close.setAttribute("aria-label", "Close search");
+      open.onclick = () => { tabPanel.close(); openTab(tab); };
+      close.onclick = () => closeTab(tab);
+      row.append(open, close);
+      return row;
+    }));
+    if (!tabPanel.open) tabPanel.showModal();
+  }
+
+  function closeTab(tab) {
+    const i = tabs.indexOf(tab);
+    tabs.splice(i, 1);
+    if (!tabs.length) { tabPanel.close(); goHome(); return; }
+    if (tab.id === activeId && !feedMode) openTab(tabs[Math.min(i, tabs.length - 1)]);
+    tabUI();
+    showTabs();
+  }
+
+  const newSearch = () => { tabPanel.close(); goHome(); field("q").focus(); };
+
+  field("form").addEventListener("submit", e => { e.preventDefault(); newTab(field("q").value); });
+  field("fm2").addEventListener("submit", e => { e.preventDefault(); newTab(field("q2").value); });
+  field("tb").onclick = field("tb2").onclick = showTabs;
+  field("tpx").onclick = () => tabPanel.close();
+  field("tpn").onclick = field("nw").onclick = newSearch;
+  field("lg").onclick = goHome;
+  tabPanel.addEventListener("click", e => { if (e.target === tabPanel && e.offsetY < 0) tabPanel.close(); });
+
+  // Each pill works on its own, and its choice stays with the tab
+  const activeTab = () => tabs.find(t => t.id === activeId) || {};
+  field("priceFrom").addEventListener("change", e => { filters.min = activeTab().min = Number(e.target.value); runSearch(); });
+  field("state").addEventListener("change", e => { activeTab().state = e.target.value; runSearch(); });
+
+  // Your Searchpadi logo; the drawn mark stays if it cannot load
+  const LOGO = "https://i.postimg.cc/vBGbJsLw/grok-1771024869365-Photoroom-(1).png";
+  const logoTest = new Image();
+  logoTest.onload = () => document.querySelectorAll(".mk, .lm").forEach(mark => {
+    const img = el("img", mark.className);
+    img.src = LOGO;
+    img.alt = "";
+    mark.replaceWith(img);
+  });
+  logoTest.src = LOGO;
 
   // "Check it" opens a preview sheet
   const sheet = document.getElementById("sheet");
