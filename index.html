@@ -64,6 +64,17 @@
     .card .check { margin-top: auto; padding: 9px; font-size: .9rem; }
   }
   .cards .empty { grid-column: 1 / -1; }
+
+  /* Bottom sheet */
+  #sheet { width: 100%; max-width: 720px; height: 85vh; height: 85dvh; max-height: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 18px 18px 0 0; overflow: hidden; }
+  #sheet[open] { display: flex; flex-direction: column; }
+  #sheet::backdrop { background: rgba(0,0,0,.5); }
+  .sheetbar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e1e6eb; }
+  .sheetbar strong { flex: 1; }
+  .sheetbar a { font-size: .85rem; font-weight: 600; color: #1b5fc1; }
+  .sheetbar button { padding: 8px 12px; background: #eef1f4; color: #17202a; }
+  .sheetnote { margin: 0; padding: 6px 12px; font-size: .78rem; color: #5d6d7e; text-align: center; }
+  #frame { flex: 1; width: 100%; border: 0; }
 </style>
 </head>
 <body>
@@ -87,6 +98,16 @@
 
   <div class="gcse-searchresults-only" data-gname="searcher" data-linkTarget="_blank" data-enableImageSearch="false"></div>
 </main>
+
+<dialog id="sheet">
+  <div class="sheetbar">
+    <strong id="sheetStore"></strong>
+    <a id="sheetOpen" target="_blank" rel="noopener">Open in browser ↗</a>
+    <button type="button" id="sheetClose" aria-label="Close">✕</button>
+  </div>
+  <p class="sheetnote">Page blank or refused? Tap “Open in browser”.</p>
+  <iframe id="frame" title="Store page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+</dialog>
 
 <script>
   // Stores to show. Add more here AND in your Google "Sites to search" list.
@@ -308,6 +329,21 @@
   // Each pill works on its own, as soon as it is picked
   field("priceFrom").addEventListener("change", e => { filters.min = Number(e.target.value); runSearch(); });
   field("state").addEventListener("change", runSearch);
+
+  // "Check it" opens the store page in a sheet
+  const sheet = document.getElementById("sheet");
+  document.addEventListener("click", e => {
+    const button = e.target.closest("a.check");
+    if (!button) return;
+    e.preventDefault();
+    document.getElementById("sheetStore").textContent = button.closest(".card").dataset.store;
+    document.getElementById("sheetOpen").href = button.href;
+    document.getElementById("frame").src = button.href.replace(/^http:/, "https:");
+    sheet.showModal();
+  });
+  document.getElementById("sheetClose").addEventListener("click", () => sheet.close());
+  sheet.addEventListener("click", e => { if (e.target === sheet) sheet.close(); }); // tap outside
+  sheet.addEventListener("close", () => document.getElementById("frame").src = "about:blank");
 
   // Must be set BEFORE Google's script loads
   window.__gcse = { searchCallbacks: { web: { ready: savePrices, rendered: showCards } } };
