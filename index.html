@@ -43,6 +43,7 @@
   }
   .pills select:hover, .pills select:focus-visible { border-color: #1b5fc1; }
   .pills[hidden] { display: none; }
+  .price.none { font-size: .85rem !important; font-weight: 500; color: #5d6d7e; }
   .price { margin: 0; font-size: 1.25rem; font-weight: 800; color: #137a3f; }
   .check { display: block; text-align: center; background: #17202a; color: #fff !important; text-decoration: none;
            padding: 11px; border-radius: 9px; font-weight: 600; }
@@ -292,6 +293,7 @@
     const grid = el("div", "cards");
     const seen = new Set();
     const found = [];
+    const spare = []; // results without a price
     let first = null;
 
     document.querySelectorAll(".gsc-webResult.gsc-result").forEach(result => {
@@ -306,10 +308,10 @@
 
       const snippet = result.querySelector(".gs-snippet");
       const price = pagePrices[link] || textPrice(title.textContent + " " + (snippet ? snippet.textContent : ""));
-      if (!price) return;
-      const amounts = price.split("–").map(p => Number(p.replace(/[^\d.]/g, "")));
-      found.push(amounts[0]);
-      if (amounts[amounts.length - 1] < filters.min) return;
+      if (!price && filters.min) return;
+      const amounts = price ? price.split("–").map(p => Number(p.replace(/[^\d.]/g, ""))) : [0];
+      if (price) found.push(amounts[0]);
+      if (price && amounts[amounts.length - 1] < filters.min) return;
 
       const store = storeName(link) || new URL(link, location.href).hostname.replace(/^www\./, "");
       const card = el("article", "card");
@@ -338,10 +340,11 @@
 
       card.append(
         el("h2", "name", cleanName(title.textContent)),
-        el("p", "price", price),
+        el("p", price ? "price" : "price none", price || "See price on site"),
         button
       );
-      grid.appendChild(card);
+      if (price) grid.appendChild(card);
+      else spare.push(card);
     });
 
     if (!first) return;
@@ -351,6 +354,8 @@
       buildPriceList(found);
       document.querySelector(".pills").hidden = false;
     }
+    // Too few priced items: fill the page so nobody has to tap Next
+    if (grid.children.length < 4) grid.append(...spare);
     if (filters.min) grid.append(...[...grid.children].sort((a, b) => a.dataset.low - b.dataset.low));
     if (!grid.children.length) grid.appendChild(el("p", "empty", feedMode ? "Search above to find products." : "Nothing at this price on this page. Tap Next or pick another price."));
     document.getElementById("feedTitle").hidden = !feedMode;
@@ -406,7 +411,7 @@
     statusLine.textContent = "Searching…";
     clearTimeout(timer);
     timer = setTimeout(() => { lastSearch = ""; statusLine.textContent = "No reply from Google. Please try again."; }, 12000);
-    engine.execute(search);
+    engine.execute(search + " price");
   }
 
   // Search tabs: each search is kept so it can be reopened
