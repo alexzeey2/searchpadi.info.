@@ -29,7 +29,9 @@
   .logo { width: 22px; height: 22px; border-radius: 6px; background: #fff; display: grid; place-items: center; overflow: hidden; }
   .logo img { width: 100%; height: 100%; object-fit: contain; }
   .card .check { background: var(--accent, #17202a); }
-  .card .check:hover { filter: brightness(.85); }
+  .card .check:hover { background: var(--accent, #17202a); filter: brightness(.85); }
+  .card .price { font-size: 1rem; font-weight: 600; line-height: 1.3; }
+  .card .price b { font-weight: 800; white-space: nowrap; }
   .card[data-store="Jiji"]  { --tint: #f3fbf5; --line: #cfe9d6; --accent: #1f7a3d; }
   .card[data-store="Jumia"] { --tint: #fff8f0; --line: #f6ddbf; --accent: #a85400; }
   .card[data-store="Konga"] { --tint: #fff5fa; --line: #f3d3e4; --accent: #b0156a; }
@@ -62,6 +64,7 @@
     .photo { height: 130px; }
     .name { font-size: .85rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
     .price { font-size: 1rem; }
+    .card .price { font-size: .9rem; }
     .card .check { margin-top: auto; padding: 9px; font-size: .9rem; }
   }
   .cards .empty { grid-column: 1 / -1; }
@@ -289,6 +292,13 @@
   }
 
   // Logo (the store's own site icon) + store name, for the top right of a card
+  // The question shown on every card; the plain price is kept in data-price for the sheet
+  function priceLine(price) {
+    const line = el("p", "price");
+    line.append("Will you pay ", el("b", "", price), "?");
+    return line;
+  }
+
   function brand(store, link) {
     const row = el("div", "brand");
     const logo = el("span", "logo", store.charAt(0).toUpperCase()); // shows if the icon fails
@@ -385,8 +395,9 @@
       card.dataset.store = store;
       card.dataset.about = snippet ? snippet.textContent.trim() : "";
       card.dataset.low = Math.max(amounts[0], filters.min);
+      if (price) card.dataset.price = price;
       card.appendChild(brand(store, link)); // goes above the photo
-      const button = el("a", "check", "Check it");
+      const button = el("a", "check", "Check");
       button.href = link;
       button.target = "_blank";
       button.rel = "noopener";
@@ -407,7 +418,7 @@
 
       card.append(
         el("h2", "name", cleanName(title.textContent)),
-        el("p", price ? "price" : "price none", price || "See price on site"),
+        price ? priceLine(price) : el("p", "price none", "See price on site"),
         button
       );
       if (price) grid.appendChild(card);
@@ -640,7 +651,7 @@
   });
   logoTest.src = LOGO;
 
-  // "Check it" opens a preview sheet
+  // "Check" opens a preview sheet
   const sheet = document.getElementById("sheet");
   const part = id => document.getElementById(id);
   document.addEventListener("click", e => {
@@ -655,7 +666,7 @@
     part("sheetPhoto").hidden = !photo;
     if (photo) part("sheetPhoto").src = photo.src;
     part("sheetName").textContent = card.querySelector(".name").textContent;
-    part("sheetPrice").textContent = card.querySelector(".price").textContent;
+    part("sheetPrice").textContent = card.dataset.price || card.querySelector(".price").textContent;
     part("sheetAbout").textContent = card.dataset.about;
     part("sheetGo").textContent = "Visit " + store + " ↗";
     part("sheetGo").href = button.href;
@@ -709,13 +720,14 @@
       card.dataset.store = "Searchpadi";
       card.dataset.about = about;
       card.dataset.low = price;
+      card.dataset.price = "₦" + price.toLocaleString("en-NG");
       const tag = el("div", "brand");
       const word = el("span", "sp");
       word.append("Search", el("b", "", "padi"));
       tag.append(document.querySelector(".logoline").firstElementChild.cloneNode(true), word);
-      const button = el("a", "check", "Check it");
+      const button = el("a", "check", "Check");
       button.href = "#";
-      card.append(tag, el("div", "photo blank"), el("h2", "name", name), el("p", "price", "₦" + price.toLocaleString("en-NG")), button);
+      card.append(tag, el("div", "photo blank"), el("h2", "name", name), priceLine("₦" + price.toLocaleString("en-NG")), button);
       return card;
     });
 
