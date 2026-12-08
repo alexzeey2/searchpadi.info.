@@ -24,6 +24,8 @@
   .platform { align-self: flex-start; background: #eaf2ff; color: #1b5fc1; font-size: .8rem; font-weight: 700;
               padding: 4px 10px; border-radius: 99px; }
   .name { font-size: 1rem; line-height: 1.4; margin: 0; flex: 1; overflow-wrap: anywhere; }
+  .price { margin: 0; font-size: 1.25rem; font-weight: 800; color: #137a3f; }
+  .price.none { font-size: .9rem; font-weight: 400; color: #5d6d7e; }
   .check { display: block; text-align: center; background: #17202a; color: #fff !important; text-decoration: none;
            padding: 11px; border-radius: 9px; font-weight: 600; }
   .check:hover { background: #1b5fc1; }
@@ -71,6 +73,7 @@
       .replace(/\s+(online\s+)?(at (the )?)?(best )?prices?( online)? in nigeria.*$/i, "")
       .replace(/\s+(for sale )?in nigeria.*$/i, "")
       .replace(/\s*(\.\.\.|…)$/, "")
+      .replace(/\s+(available\s+)?@\s*best price.*$/i, "")
       .trim();
     return name || title;
   }
@@ -80,6 +83,39 @@
     node.className = className;
     if (text) node.textContent = text;
     return node;
+  }
+
+  // Prices that store pages hand to Google directly, saved by link
+  const pagePrices = {};
+
+  function savePrices(gname, query, promos, results) {
+    (results || []).forEach(r => {
+      const data = r.richSnippet || {};
+      const first = x => (Array.isArray(x) ? x[0] : x) || {};
+      const offer = first(data.offer), product = first(data.product), meta = first(data.metatags);
+      const amount = offer.price || product.price || meta.productPriceAmount || meta.ogPriceAmount;
+      const currency = offer.pricecurrency || offer.priceCurrency || meta.productPriceCurrency || meta.ogPriceCurrency || "NGN";
+      const number = Number(String(amount || "").replace(/[^\d.]/g, ""));
+      if (number > 0 && currency === "NGN") {
+        const price = "₦" + number.toLocaleString("en-NG");
+        [r.unescapedUrl, r.url].forEach(u => { if (u) pagePrices[u] = price; });
+      }
+    });
+    return false; // let Google draw its list, showCards reads it next
+  }
+
+  // Otherwise look for naira amounts in the preview text
+  function textPrice(text) {
+    const found = text.match(/(₦|\bNGN|\bN(?=\s?\d{1,3},\d{3}))\s?\d[\d,]*(\.\d+)?(\s?(million|m|k)\b)?/gi) || [];
+    const values = found.map(f => {
+      const unit = (f.match(/(million|m|k)$/i) || [""])[0].toLowerCase();
+      const n = parseFloat(f.replace(/^\D+/, "").replace(/,/g, ""));
+      return n * (unit === "k" ? 1e3 : unit ? 1e6 : 1);
+    }).filter(n => n > 0);
+    if (!values.length) return null;
+    const show = n => "₦" + n.toLocaleString("en-NG");
+    const low = Math.min(...values), high = Math.max(...values);
+    return low === high ? show(low) : show(low) + " – " + show(high);
   }
 
   // Runs after Google has put its results on the page, then turns them into cards
@@ -108,9 +144,13 @@
       button.target = "_blank";
       button.rel = "noopener";
 
+      const snippet = result.querySelector(".gs-snippet");
+      const price = pagePrices[link] || textPrice(title.textContent + " " + (snippet ? snippet.textContent : ""));
+
       card.append(
         el("span", "platform", storeName(link) || new URL(link, location.href).hostname.replace(/^www\./, "")),
         el("h2", "name", cleanName(title.textContent)),
+        el("p", price ? "price" : "price none", price || "See price on site"),
         button
       );
       grid.appendChild(card);
@@ -143,7 +183,7 @@
   });
 
   // Must be set BEFORE Google's script loads
-  window.__gcse = { searchCallbacks: { web: { rendered: showCards } } };
+  window.__gcse = { searchCallbacks: { web: { ready: savePrices, rendered: showCards } } };
 </script>
 <script async src="https://cse.google.com/cse.js?cx=3627d737d8d3f483e"></script>
 </body>
