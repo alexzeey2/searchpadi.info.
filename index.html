@@ -82,17 +82,24 @@
     return node;
   }
 
-  function showCards(gname, query, promos, results, resultsDiv) {
+  // Runs after Google has put its results on the page, then turns them into cards
+  function showCards() {
     clearTimeout(timer);
     statusLine.textContent = "";
-    resultsDiv.innerHTML = "";
+    document.querySelectorAll(".cards").forEach(old => old.remove());
+
     const grid = el("div", "cards");
     const seen = new Set();
+    let first = null;
 
-    (results || []).forEach(r => {
-      const link = r.unescapedUrl || r.url;
-      const store = storeName(link);
-      if (!store || seen.has(link)) return;
+    document.querySelectorAll(".gsc-webResult.gsc-result").forEach(result => {
+      const title = result.querySelector("a.gs-title[data-ctorig], a.gs-title[href]");
+      if (!title) return; // e.g. "No results" box: leave it as it is
+
+      const link = title.getAttribute("data-ctorig") || title.href;
+      first = first || result;
+      result.style.display = "none";
+      if (seen.has(link)) return;
       seen.add(link);
 
       const card = el("article", "card");
@@ -102,17 +109,14 @@
       button.rel = "noopener";
 
       card.append(
-        el("span", "platform", store),
-        el("h2", "name", cleanName(r.titleNoFormatting)),
+        el("span", "platform", storeName(link) || new URL(link, location.href).hostname.replace(/^www\./, "")),
+        el("h2", "name", cleanName(title.textContent)),
         button
       );
       grid.appendChild(card);
     });
 
-    resultsDiv.appendChild(
-      seen.size ? grid : el("p", "empty", "Nothing found for “" + query + "”. Try another name.")
-    );
-    return true; // hide Google's normal result list
+    if (first) first.parentNode.insertBefore(grid, first);
   }
 
   const statusLine = document.getElementById("status");
@@ -139,7 +143,7 @@
   });
 
   // Must be set BEFORE Google's script loads
-  window.__gcse = { searchCallbacks: { web: { ready: showCards } } };
+  window.__gcse = { searchCallbacks: { web: { rendered: showCards } } };
 </script>
 <script async src="https://cse.google.com/cse.js?cx=3627d737d8d3f483e"></script>
 </body>
